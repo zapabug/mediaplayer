@@ -4,11 +4,15 @@ import { NostrFeedModule } from '../modules/nostr'
 import { useNostrProfile } from '../hooks/useNostrProfile'
 import { useFollowList } from '../hooks/useFollowList'
 import { Footer } from './Footer'
+import { SettingsModal, loadSettings, type TVSettings } from './SettingsModal'
 
 export function ModuleRunner() {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [currentItem, setCurrentItem] = useState<MediaItem | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  // merged = config.json values overridden by localStorage
+  const [overrides, setOverrides] = useState<Partial<TVSettings>>(loadSettings())
 
   useEffect(() => {
     fetch('./config.json')
@@ -17,12 +21,17 @@ export function ModuleRunner() {
       .catch(() => setError('Failed to load config.json'))
   }, [])
 
-  const relays = (config?.modules.find(m => m.id === 'nostr')?.config?.relays as string[]) ?? []
-  const tvNpub = config?.venue.tvNpub ?? ''
-
-  const profile = useNostrProfile(tvNpub, relays)
-  // Resolve kind 3 follow list from tvNpub
-  const followList = useFollowList(tvNpub, relays)
+  // S key toggles settings
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 's' || e.key === 'S') {
+        if (document.activeElement?.tagName === 'INPUT') return
+        setSettingsOpen(prev => !prev)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
 
   if (error) {
     return (
@@ -34,8 +43,33 @@ export function ModuleRunner() {
 
   if (!config) return null
 
-  const nostrConfig = config.modules.find(m => m.id === 'nostr' && m.enabled)?.config
+  const nostrModule = config.modules.find(m => m.id === 'nostr' && m.enabled)
   const clockConfig = config.modules.find(m => m.id === 'clock' && m.enabled)?.config
+
+  // config.json values as base
+  const baseRelays = (nostrModule?.config?.relays as string[]) ?? []
+  const baseHashtags = (nostrModule?.config?.hashtags as string[]) ?? []
+  const baseTvNpub = config.venue.tvNpub ?? ''
+
+  // merge with localStorage overrides
+  const tvNpub = overrides.tvNpub ?? baseTvNpub
+  const relays = overrides.relays ?? baseRelays
+  const hashtags = overrides.hashtags ?? baseHashtags
+
+  const profile = useNostrProfile(tvNpub, relays)
+  const followList = useFollowList(tvNpub, relays)
+
+  const settingsDefaults: TVSettings = { tvNpub, hashtags, relays }
+
+  function handleSettingsSave(s: TVSettings) {
+    setOverrides(s)
+    // brief delay so the user sees the "Saved" state, then full reload
+    setTimeout(() => window.location.reload(), 900)
+  }
+
+  const nostrConfig = nostrModule
+    ? { ...(nostrModule.config as object), relays, hashtags }
+    : null
 
   return (
     <div className="relative w-screen h-screen bg-black overflow-hidden">
@@ -70,11 +104,38 @@ export function ModuleRunner() {
         )}
       </div>
 
+      {/* S-key hint — fades after 8s */}
+      <SHint />
+
       <Footer
         currentItem={currentItem}
         timezone={(clockConfig?.timezone as string) ?? 'UTC'}
       />
 
+      <SettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        defaults={settingsDefaults}
+        onSave={handleSettingsSave}
+      />
+
+    </div>
+  )
+}
+
+// ── subtle on-screen hint ────────────────────────────────
+function SHint() {
+  const [visible, setVisible] = useState(true)
+  useEffect(() => {
+    const t = setTimeout(() => setVisible(false), 8000)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div
+      className="absolute bottom-24 left-6 z-30 font-mono text-white/20 text-xs tracking-widest transition-opacity duration-1000"
+      style={{ opacity: visible ? 1 : 0, pointerEvents: 'none' }}
+    >
+      S — settings
     </div>
   )
 }
