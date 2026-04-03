@@ -31,7 +31,8 @@
       "Bash(grep -r \"GroupSubscriptionOptions\\\\|subscription\\(\" /home/jq/dev/mediaplayer/node_modules/applesauce-relay/dist/*.d.ts)",
       "Bash(grep -rn \"GroupSubscriptionOptions\\\\|reconnect\\\\|resubscribe\\\\|retries\" /home/jq/dev/mediaplayer/node_modules/applesauce-relay/dist/*.d.ts)",
       "Bash(gh auth:*)",
-      "Bash(git remote:*)"
+      "Bash(git remote:*)",
+      "Bash(git push:*)"
     ]
   }
 }
