@@ -38,7 +38,6 @@ const HASHTAG_RELAYS = [
   'wss://nostr.wine',
   'wss://relay.snort.social',
   'wss://relay.olas.app',
-  'wss://relay.bitcoiner.social',
 ]
 
 const IMAGE_HOSTS = [
