@@ -60,7 +60,7 @@ The new app keeps two separate pools:
 
 `pickNext()` gives the merchant every 3rd slot (~33%). The ratio is trivially
 configurable. This is the monetisation hook: sell screen time, tunable by plan tier.
-
+**this is intended for home_tv usecase**
 ---
 
 ## 5. Batch fetch + EOSE close + `since` pagination
@@ -100,6 +100,7 @@ swapped in on `onAnimationIteration` (end of current scroll cycle). This makes
 the text feel like a real broadcast ticker — a continuous stream, not a flash
 of new text every 25 seconds.
 
+theres no ticker in madstr just a little caption on messageboard  only displayed with interaction dont know if i want a ticker or just a little static comment.
 ---
 
 ## 8. Config-driven module architecture
@@ -111,6 +112,8 @@ The new app has a `config.json` with a `modules` array. Each module has `id`,
 `enabled`, and `config`. `ModuleRunner` checks which modules are enabled and
 renders only those. Adding an Instagram RSS module or audio player module is
 purely additive — no existing code changes.
+
+madstr_tv is nostr only getting content from kind 1 only, relay querys are for content with actual nostr tags, mp3 and audio only files where added no "nostr" filter due to verry little  audio files only
 
 ---
 
@@ -135,12 +138,13 @@ at 3m viewing distance, long bio text is unreadable noise. The new app shows onl
 
 Cleaner, more legible at distance, still identifies the venue.
 
+it shouldnt name is already displayed on screen no need to ocupy infopanel (messageboard) info panel shoudkl only be a couple sentences scan qr to open post on native app so no need to over complicate, the idea is screen has little info kept clean.
 ---
 
 ## Things Madstr_tv does that should come back
 
-- **Video support** (kinds 34235, 34236, `m3u8` streams) — the new app is images only
-- **Settings modal** (S key → PIN → hashtag management, key gen) — needs building
+- **Video support** (kinds 34235, 34236, `m3u8` streams) — the new app is images only **not needed for venue usecase**
+- **Settings modal** (S key → PIN → hashtag management, key gen) — needs building done needs to be acessible via tv remote
 - **IndexedDB for seen notes** — higher capacity than localStorage, better for large libraries
-- **Muted pubkeys** — filter out spammy accounts from the feed
-- **Kind 31338** — long-form media kind worth including in fetches
+- **Muted pubkeys** — filter out spammy accounts from the feed already discussed done via users prefered client
+- **Kind 31338** — long-form media kind worth including in fetches 

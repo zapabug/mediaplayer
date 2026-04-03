@@ -48,5 +48,12 @@ No test suite. Verify changes by running `npm run build` (TypeScript errors surf
 - All hooks must be called unconditionally before any early returns — `ModuleRunner` previously had this bug (hooks after `if (!config) return null`).
 - `RelayPool` instances are module-level singletons (one per file that needs one). Do not create them inside components or hooks.
 - Hashtag queries use a hardcoded extended relay list (`HASHTAG_RELAYS` in the nostr module) in addition to the configured relays — standard relays are poor at hashtag indexing.
-- `vite.config.ts` uses `base: './'` for GitHub Pages compatibility.
+- `vite.config.ts` uses `base: '/mediaplayer/'` for GitHub Pages sub-path hosting (produces absolute asset paths).
 - Deploy: push to `main` → GitHub Actions builds and deploys to `https://zapabug.github.io/mediaplayer/`.
+
+## Npub reference
+
+| Branch | tvNpub | Purpose |
+|--------|--------|---------|
+| `main` (GitHub Pages) | `npub1etgqcj9gc6yaxttuwu9eqgs3ynt2dzaudvwnrssrn2zdt2useaasfj8n6e` | **Free Madeira** — community npub, 150+ merchants onboarded and accepting bitcoin |
+| `mediaplayer` (local dev) | `npub10nxjs7e4vh7a05a0qz8u7x4kdtlq6nk5lugeczddk5l40x5kdysqt2e96x` | Testing/dev npub — do not deploy to Pages |
