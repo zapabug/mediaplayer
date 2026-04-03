@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Repo companions
+
+- **`planning.md`** — ideas backlog and todo list. Update it when adding features or noting new ideas.
+- **`madstr-improving.md`** — reference doc comparing this app to the original Madstr_tv build.
+
 ## Commands
 
 ```bash
