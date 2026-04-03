@@ -33,6 +33,20 @@ export function ModuleRunner() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
+  // Derive values from config (may be null while loading — hooks still called unconditionally)
+  const nostrModule = config?.modules.find(m => m.id === 'nostr' && m.enabled)
+  const clockConfig = config?.modules.find(m => m.id === 'clock' && m.enabled)?.config
+  const baseRelays = (nostrModule?.config?.relays as string[]) ?? []
+  const baseHashtags = (nostrModule?.config?.hashtags as string[]) ?? []
+  const baseTvNpub = config?.venue.tvNpub ?? ''
+  const tvNpub = overrides.tvNpub ?? baseTvNpub
+  const relays = overrides.relays ?? baseRelays
+  const hashtags = overrides.hashtags ?? baseHashtags
+
+  // Hooks must be called unconditionally — before any early returns
+  const profile = useNostrProfile(tvNpub, relays)
+  const followList = useFollowList(tvNpub, relays)
+
   if (error) {
     return (
       <div className="flex items-center justify-center w-screen h-screen bg-black text-white text-2xl font-venue">
@@ -42,22 +56,6 @@ export function ModuleRunner() {
   }
 
   if (!config) return null
-
-  const nostrModule = config.modules.find(m => m.id === 'nostr' && m.enabled)
-  const clockConfig = config.modules.find(m => m.id === 'clock' && m.enabled)?.config
-
-  // config.json values as base
-  const baseRelays = (nostrModule?.config?.relays as string[]) ?? []
-  const baseHashtags = (nostrModule?.config?.hashtags as string[]) ?? []
-  const baseTvNpub = config.venue.tvNpub ?? ''
-
-  // merge with localStorage overrides
-  const tvNpub = overrides.tvNpub ?? baseTvNpub
-  const relays = overrides.relays ?? baseRelays
-  const hashtags = overrides.hashtags ?? baseHashtags
-
-  const profile = useNostrProfile(tvNpub, relays)
-  const followList = useFollowList(tvNpub, relays)
 
   const settingsDefaults: TVSettings = { tvNpub, hashtags, relays }
 
