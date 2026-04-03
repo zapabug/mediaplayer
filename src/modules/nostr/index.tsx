@@ -189,10 +189,12 @@ export function NostrFeedModule({
       const imageUrl = extractImageUrl(event.content, event.tags)
       if (!imageUrl) return null
       if (event.created_at > newestTimestamp.current) newestTimestamp.current = event.created_at
+      const contentText = event.content.replace(/https?:\/\/\S+/g, '').trim()
+      const titleTag = event.tags?.find(t => t[0] === 'title')?.[1] ?? ''
       return {
         id: event.id,
         imageUrl,
-        caption: event.content.replace(/https?:\/\/\S+/g, '').trim(),
+        caption: contentText || titleTag,
         author: event.pubkey.slice(0, 8),
         pubkey: event.pubkey,
         timestamp: event.created_at,
@@ -208,10 +210,10 @@ export function NostrFeedModule({
       }
     }
 
-    // Merchant's own posts — kinds 1 + 1063
+    // Merchant's own posts — kinds 1 + 20 + 1063
     if (ownPubkey) {
       subs.push(
-        pool.subscription(relays, { kinds: [1, 1063], authors: [ownPubkey], limit: BATCH_SIZE, ...timeFilter } as never)
+        pool.subscription(relays, { kinds: [1, 20, 1063], authors: [ownPubkey], limit: BATCH_SIZE, ...timeFilter } as never)
           .subscribe({ next: (r) => {
             if (r === 'EOSE') { onEose(); return }
             const item = makeItem(r as never)
@@ -224,7 +226,7 @@ export function NostrFeedModule({
     if (hashtags.length) {
       const hashRelays = [...new Set([...HASHTAG_RELAYS, ...relays])].slice(0, 8)
       subs.push(
-        pool.subscription(hashRelays, { kinds: [1, 1063], '#t': hashtags, limit: BATCH_SIZE, ...timeFilter } as never)
+        pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE, ...timeFilter } as never)
           .subscribe({ next: (r) => {
             if (r === 'EOSE') { onEose(); return }
             const item = makeItem(r as never)
@@ -236,7 +238,7 @@ export function NostrFeedModule({
     if (follows.length) {
       const chunk = follows.slice(0, 100)
       subs.push(
-        pool.subscription(relays, { kinds: [1, 1063], authors: chunk, limit: BATCH_SIZE, ...timeFilter } as never)
+        pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE, ...timeFilter } as never)
           .subscribe({ next: (r) => {
             if (r === 'EOSE') { onEose(); return }
             const item = makeItem(r as never)

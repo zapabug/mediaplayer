@@ -19,9 +19,18 @@ Nostr-native TV display board for Bitcoin-accepting businesses (bars, coffee sho
 
 ---
 
+## Needs testing
+
+- [ ] **NIP-46 QR flow** — `nostrconnect://` QR → Amber / nsecBunker scan → `NostrConnectSigner.waitForSigner()`
+- [ ] **bunker:// URI paste** — `NostrConnectSigner.fromBunkerURI()` end-to-end with real signer
+- [ ] **NIP-07 extension** — verify `window.nostr.getPublicKey()` works in Chromium on TV
+- [ ] **nsec login** — derives npub correctly, key not persisted
+- [ ] **Generate identity** — nsec QR renders and scans correctly on phone
+
 ## In progress
 
-- [ ] Verify hashtag + kind 3 content loading in browser
+- [ ] **Fix `#t` hashtag filter** — relay subscriptions with `'#t'` tag not returning results; verify filter format and relay support
+- [ ] Verify kind 3 follow list content loading in browser
 - [ ] Cold-start loading screen (currently black until first EOSE)
 
 ---
@@ -75,9 +84,20 @@ Customers interact via Nostr, see their name on screen.
 ## Next up
 
 ### Settings
+- [ ] TV remote / d-pad navigation support for settings modal
 - [ ] Relay status — show connected count, highlight disconnected only
 - [ ] Timezone picker
-- [ ] Hashtag suggestions (madeira, funchal, freemadeira — local adoption focus)
+- [ ] Hashtag suggestions in settings (defaults already: madeira, funchal, freemadeira, aplacetobe)
+
+### Kind 20 — Picture-first feed (NIP-68)
+- [x] Add kind `20` to all fetch filters alongside kinds 1 + 1063
+- Kind 20 is the native "Instagram-like" picture event — has `imeta`, `title`, NSFW flag, language tags, geohash. Currently missing from our fetches entirely.
+
+### Localisation
+- No native Nostr translation kind exists. Language is tagged via NIP-32: `["L", "ISO-639-1"]` + `["l", "pt", "ISO-639-1"]` on the source event — no separate translated copy.
+- [ ] Detect event language from NIP-32 `l` tag (`ISO-639-1` namespace)
+- [ ] Bilingual ticker: show caption in detected language; if not `pt`, send to a translation API (or NIP-90 DVM kind 5xxx job) and show PT + EN
+- For now: client-side translation API is simplest; NIP-90 DVM approach is more Nostr-native but needs a live translation DVM
 
 ### Content quality
 - [ ] NSFW filter — use moderated relays + skip events tagged `content-warning`
