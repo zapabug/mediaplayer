@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/vite-env.d.ts","./src/hooks/useFollowList.ts","./src/hooks/useNostrProfile.ts","./src/modules/clock/index.tsx","./src/modules/nostr/index.tsx","./src/runner/Footer.tsx","./src/runner/ModuleRunner.tsx","./src/types/module.ts"],"version":"6.0.2"}

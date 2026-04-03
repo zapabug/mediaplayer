@@ -1,0 +1,31 @@
+{
+  "venue": {
+    "name": "",
+    "tvNpub": "npub1etgqcj9gc6yaxttuwu9eqgs3ynt2dzaudvwnrssrn2zdt2useaasfj8n6e"
+  },
+  "modules": [
+    {
+      "id": "nostr",
+      "enabled": true,
+      "config": {
+        "relays": [
+          "wss://relay.primal.net",
+          "wss://nos.lol",
+          "wss://nostr.wine",
+          "wss://relay.snort.social",
+          "wss://purplepag.es"
+        ],
+        "hashtags": ["bitcoin", "nostr", "photography"],
+        "follows": ["cad00c48a8c689d32d7c770b90221124d6a68bbc6b1d31c2039a84d5ab90cf7b"]
+      }
+    },
+    {
+      "id": "clock",
+      "enabled": true,
+      "config": {
+        "timezone": "Europe/London",
+        "showDate": true
+      }
+    }
+  ]
+}

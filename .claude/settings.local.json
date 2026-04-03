@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//home/jq/gitshit/**)",
+      "Read(//home/jq/**)",
+      "Bash(npm create:*)",
+      "Bash(npm init:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run:*)",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(node:*)",
+      "Bash(pkill -f \"vite\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173)",
+      "Bash(claude mcp:*)",
+      "mcp__nostr__fetch_event",
+      "Bash(curl -s --max-time 5 -o /dev/null -w \"%{http_code}\" https://relay.damus.io)",
+      "Bash(curl -s --max-time 5 https://relay.nostr.bg)",
+      "Bash(curl -s --max-time 5 -H \"Upgrade: websocket\" -H \"Connection: Upgrade\" https://relay.damus.io)",
+      "Bash(curl -s https://api.github.com/orgs/ContextVM/repos)",
+      "Bash(curl -s https://raw.githubusercontent.com/ContextVM/contextvm-docs/main/README.md)",
+      "Bash(curl -s https://api.github.com/repos/ContextVM/sdk/contents/)",
+      "Bash(curl -s https://raw.githubusercontent.com/ContextVM/sdk/main/README.md)",
+      "Bash(curl -s https://api.github.com/repos/ContextVM/sdk/readme)",
+      "Bash(python3 -c \"import sys,json,base64; d=json.load\\(sys.stdin\\); print\\(base64.b64decode\\(d['content']\\).decode\\(\\)\\)\")",
+      "Bash(curl -s https://api.github.com/repos/ContextVM/sdk/contents/src)",
+      "Bash(python3 -c \"import sys,json; [print\\(f['name']\\) for f in json.load\\(sys.stdin\\)]\")",
+      "Bash(curl -s https://api.github.com/repos/ContextVM/sdk/contents/src/relay)",
+      "Bash(curl -s https://api.github.com/repos/ContextVM/sdk/contents/src/relay/applesauce-relay-pool.ts)",
+      "Bash(python3 -c \"import sys,json,base64; print\\(base64.b64decode\\(json.load\\(sys.stdin\\)['content']\\).decode\\(\\)\\)\")",
+      "mcp__applesauce__search_docs",
+      "Bash(grep -r \"GroupSubscriptionOptions\\\\|subscription\\(\" /home/jq/dev/mediaplayer/node_modules/applesauce-relay/dist/*.d.ts)",
+      "Bash(grep -rn \"GroupSubscriptionOptions\\\\|reconnect\\\\|resubscribe\\\\|retries\" /home/jq/dev/mediaplayer/node_modules/applesauce-relay/dist/*.d.ts)"
+    ]
+  }
+}

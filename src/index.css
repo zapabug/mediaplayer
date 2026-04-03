@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'DM Sans', sans-serif;
+}
+
+/* ── Ken Burns variants ─────────────────────────────── */
+@keyframes kb-0 {
+  from { transform: scale(1.0) translate(0%, 0%); }
+  to   { transform: scale(1.1) translate(-2%, -1.5%); }
+}
+@keyframes kb-1 {
+  from { transform: scale(1.05) translate(1%, 0%); }
+  to   { transform: scale(1.12) translate(-1%, -2%); }
+}
+@keyframes kb-2 {
+  from { transform: scale(1.0) translate(-1%, 0%); }
+  to   { transform: scale(1.1) translate(2%, -1%); }
+}
+@keyframes kb-3 {
+  from { transform: scale(1.08) translate(0%, -1%); }
+  to   { transform: scale(1.0) translate(-1%, 1%); }
+}
+
+.kb-0 { animation: kb-0 12s ease-in-out forwards; }
+.kb-1 { animation: kb-1 12s ease-in-out forwards; }
+.kb-2 { animation: kb-2 12s ease-in-out forwards; }
+.kb-3 { animation: kb-3 12s ease-in-out forwards; }
+
+/* ── Crossfade slots ────────────────────────────────── */
+.slot-enter {
+  animation: slot-in 0.9s ease-in-out forwards;
+}
+.slot-exit {
+  animation: slot-out 0.9s ease-in-out forwards;
+}
+
+@keyframes slot-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes slot-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ── News ticker ────────────────────────────────────── */
+@keyframes ticker-scroll {
+  0%   { transform: translateX(100vw); }
+  100% { transform: translateX(-100%); }
+}
+
+.ticker-text {
+  animation: ticker-scroll linear infinite;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+/* ── Clock font ─────────────────────────────────────── */
+.font-clock {
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.05em;
+}
+
+.font-venue {
+  font-family: 'Cormorant Garamond', serif;
+  letter-spacing: 0.12em;
+}

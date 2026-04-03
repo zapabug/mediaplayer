@@ -1,0 +1,1 @@
+- [Madstr_tv project context](project_madstr_tv.md) — Nostr-native display board, enterprise pivot to B2B SaaS, module-based feed architecture
