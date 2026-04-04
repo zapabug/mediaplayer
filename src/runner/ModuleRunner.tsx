@@ -59,7 +59,9 @@ export function ModuleRunner() {
   // Hooks must be called unconditionally — before any early returns
   const profile = useNostrProfile(tvNpub, relays)
   const rawFollowList = useFollowList(tvNpub, relays)
-  const followList = followsEnabled ? rawFollowList : []
+  const baseFollows = (nostrModule?.config?.follows as string[]) ?? []
+  const mergedFollows = [...new Set([...rawFollowList, ...baseFollows])]
+  const followList = followsEnabled ? mergedFollows : []
 
   if (error) {
     return (

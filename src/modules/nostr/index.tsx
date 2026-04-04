@@ -25,18 +25,32 @@ function markSeen(id: string, seen: Set<string>) {
   try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen])) } catch { /* ignore */ }
 }
 
+// ── Warm-start item cache ─────────────────────────────
+const CACHE_KEY = 'tv-item-cache'
+const MAX_CACHE = 40
+
+function loadItemCache(): MediaItem[] {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]') }
+  catch { return [] }
+}
+
+function saveItemCache(own: MediaItem[], community: MediaItem[]) {
+  try {
+    const combined = [...own.slice(-20), ...community.slice(-20)]
+    localStorage.setItem(CACHE_KEY, JSON.stringify(combined.slice(-MAX_CACHE)))
+  } catch { /* ignore */ }
+}
+
 export const name = 'nostr'
 
 const KB_CLASSES = ['kb-0', 'kb-1', 'kb-2', 'kb-3']
 const BATCH_SIZE = 50
-const REFETCH_AT = 35
 
 // Relays specifically good for hashtag queries
 const HASHTAG_RELAYS = [
   'wss://relay.primal.net',
   'wss://nos.lol',
   'wss://nostr.wine',
-  'wss://relay.snort.social',
   'wss://relay.olas.app',
   'wss://relay.bitcoiner.social',
 ]
@@ -62,16 +76,18 @@ const IMAGE_HOSTS = [
   '24242.io',
 ]
 
+const GIF_RE = /\.gif(\?.*)?$/i
+
 function extractImageUrl(content: string, tags?: string[][]): string | null {
   // NIP-94 / kind 1063: explicit url tag
   const urlTag = tags?.find(t => t[0] === 'url')
-  if (urlTag?.[1]) return urlTag[1]
+  if (urlTag?.[1] && !GIF_RE.test(urlTag[1])) return urlTag[1]
   // NIP-92 imeta tag
   const imetaTag = tags?.find(t => t[0] === 'imeta')
   const imetaUrl = imetaTag?.find(v => v.startsWith('url '))?.replace('url ', '')
-  if (imetaUrl) return imetaUrl
+  if (imetaUrl && !GIF_RE.test(imetaUrl)) return imetaUrl
   // Extension match in content
-  const extMatch = content.match(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s]*)?)/i)
+  const extMatch = content.match(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s]*)?)/i)
   if (extMatch) return extMatch[1]
   // Known image hosts
   for (const url of (content.match(/https?:\/\/[^\s]+/gi) ?? [])) {
@@ -113,6 +129,7 @@ function toNeventUri(id: string): string | null {
 interface Slot { item: MediaItem; kb: string; key: number }
 
 const pool = new RelayPool()
+const failedUrls = new Set<string>()
 
 export function NostrFeedModule({
   config,
@@ -126,131 +143,129 @@ export function NostrFeedModule({
   onCurrentItem?: (item: MediaItem | null) => void
 }) {
   const [ownItems, setOwnItems] = useState<MediaItem[]>([])
-  const [communityItems, setCommunityItems] = useState<MediaItem[]>([])
+  const [communityItems, setCommunityItems] = useState<MediaItem[]>(loadItemCache())
   const [slots, setSlots] = useState<[Slot | null, Slot | null]>([null, null])
   const [active, setActive] = useState<0 | 1>(0)
-  // Per-slot poster profiles
   const [slotProfiles, setSlotProfiles] = useState<[ProfileEntry | null, ProfileEntry | null]>([null, null])
   const ownIndex = useRef(0)
   const communityIndex = useRef(0)
   const displayCount = useRef(0)
   const keyCounter = useRef(0)
-  const newestTimestamp = useRef(0)
-  const fetching = useRef(false)
-  const shownCount = useRef(0)
   const seen = useRef<Set<string>>(loadSeen())
+  const subsRef = useRef<{ unsubscribe(): void }[]>([])
 
   const relays = (config.relays ?? []) as string[]
   const hashtags = (config.hashtags as string[]) ?? []
-  const follows = followList
 
-  const tvPubkey = useRef<string | null>(null)
-  useEffect(() => {
-    if (!tvNpub) return
-    try {
-      tvPubkey.current = tvNpub.startsWith('npub1')
-        ? (nip19.decode(tvNpub).data as string)
-        : tvNpub
-    } catch { /* ignore */ }
-  }, [tvNpub])
+  function makeItem(event: { id: string; content: string; tags?: string[][]; pubkey: string; created_at: number }): MediaItem | null {
+    if (seen.current.has(event.id)) return null
+    const imageUrl = extractImageUrl(event.content, event.tags)
+    if (!imageUrl) return null
+    const contentText = event.content.replace(/https?:\/\/\S+/g, '').trim()
+    const titleTag = event.tags?.find(t => t[0] === 'title')?.[1] ?? ''
+    return {
+      id: event.id,
+      imageUrl,
+      caption: contentText || titleTag,
+      author: event.pubkey.slice(0, 8),
+      pubkey: event.pubkey,
+      timestamp: event.created_at,
+      source: 'nostr',
+    }
+  }
 
   const pickNext = useCallback((): MediaItem | null => {
     displayCount.current++
-    const useOwn = displayCount.current % 3 === 0 && ownItems.length > 0
+    const validOwn = ownItems.filter(i => !failedUrls.has(i.imageUrl))
+    const validCom = communityItems.filter(i => !failedUrls.has(i.imageUrl))
+    const useOwn = displayCount.current % 3 === 0 && validOwn.length > 0
     if (useOwn) {
-      ownIndex.current = (ownIndex.current + 1) % ownItems.length
-      return ownItems[ownIndex.current]
+      ownIndex.current = (ownIndex.current + 1) % validOwn.length
+      return validOwn[ownIndex.current]
     }
-    if (communityItems.length > 0) {
-      communityIndex.current = (communityIndex.current + 1) % communityItems.length
-      return communityItems[communityIndex.current]
+    if (validCom.length > 0) {
+      communityIndex.current = (communityIndex.current + 1) % validCom.length
+      return validCom[communityIndex.current]
     }
-    if (ownItems.length > 0) {
-      ownIndex.current = (ownIndex.current + 1) % ownItems.length
-      return ownItems[ownIndex.current]
+    if (validOwn.length > 0) {
+      ownIndex.current = (ownIndex.current + 1) % validOwn.length
+      return validOwn[ownIndex.current]
     }
     return null
   }, [ownItems, communityItems])
 
   const totalItems = ownItems.length + communityItems.length
 
-  const fetchBatch = useCallback((since?: number) => {
-    if (fetching.current || !relays.length) return
-    fetching.current = true
+  const followsSubRef = useRef<{ unsubscribe(): void } | null>(null)
 
-    const timeFilter = since ? { since } : {}
-    const subs: { unsubscribe(): void }[] = []
-    const ownPubkey = tvPubkey.current
-    const expectedEose = (hashtags.length > 0 ? 1 : 0) + (follows.length > 0 ? 1 : 0) + (ownPubkey ? 1 : 0)
-    let eoseCount = 0
+  // Own posts + hashtag subs — restart only when identity or relay/hashtag config changes
+  useEffect(() => {
+    if (!relays.length) return
 
-    function makeItem(event: { id: string; content: string; tags?: string[][]; pubkey: string; created_at: number }): MediaItem | null {
-      if (seen.current.has(event.id)) return null
-      const imageUrl = extractImageUrl(event.content, event.tags)
-      if (!imageUrl) return null
-      if (event.created_at > newestTimestamp.current) newestTimestamp.current = event.created_at
-      const contentText = event.content.replace(/https?:\/\/\S+/g, '').trim()
-      const titleTag = event.tags?.find(t => t[0] === 'title')?.[1] ?? ''
-      return {
-        id: event.id,
-        imageUrl,
-        caption: contentText || titleTag,
-        author: event.pubkey.slice(0, 8),
-        pubkey: event.pubkey,
-        timestamp: event.created_at,
-        source: 'nostr',
-      }
+    let ownPubkey: string | null = null
+    if (tvNpub) {
+      try {
+        ownPubkey = tvNpub.startsWith('npub1') ? (nip19.decode(tvNpub).data as string) : tvNpub
+      } catch { /* ignore */ }
     }
 
-    function onEose() {
-      eoseCount++
-      if (eoseCount >= expectedEose) {
-        subs.forEach(s => s.unsubscribe())
-        fetching.current = false
-      }
-    }
+    subsRef.current.forEach(s => s.unsubscribe())
+    subsRef.current = []
+    setOwnItems([])
 
-    // Merchant's own posts — kinds 1 + 20 + 1063
     if (ownPubkey) {
-      subs.push(
-        pool.subscription(relays, { kinds: [1, 20, 1063], authors: [ownPubkey], limit: BATCH_SIZE, ...timeFilter } as never)
+      subsRef.current.push(
+        pool.subscription(relays, { kinds: [1, 20, 1063], authors: [ownPubkey], limit: BATCH_SIZE } as never)
           .subscribe({ next: (r) => {
-            if (r === 'EOSE') { onEose(); return }
+            if (r === 'EOSE') return
             const item = makeItem(r as never)
             if (item) setOwnItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-100))
           }})
       )
     }
 
-    // Hashtag query — use hashtag-optimised relays
     if (hashtags.length) {
       const hashRelays = [...new Set([...HASHTAG_RELAYS, ...relays])].slice(0, 8)
-      subs.push(
-        pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE, ...timeFilter } as never)
+      subsRef.current.push(
+        pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE } as never)
           .subscribe({ next: (r) => {
-            if (r === 'EOSE') { onEose(); return }
+            if (r === 'EOSE') return
             const item = makeItem(r as never)
             if (item) setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
           }})
       )
     }
 
-    if (follows.length) {
-      const chunk = follows.slice(0, 100)
-      subs.push(
-        pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE, ...timeFilter } as never)
-          .subscribe({ next: (r) => {
-            if (r === 'EOSE') { onEose(); return }
-            const item = makeItem(r as never)
-            if (item) setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
-          }})
-      )
+    return () => {
+      subsRef.current.forEach(s => s.unsubscribe())
+      subsRef.current = []
     }
-  }, [relays.join(','), hashtags.join(','), follows.join(',')])
+  }, [tvNpub ?? '', relays.join(','), hashtags.join(',')])
 
+  // Follows sub — separate effect so it doesn't restart hashtag/own subs when kind 3 arrives
   useEffect(() => {
-    if (relays.length) fetchBatch()
-  }, [followList.join(',')])
+    followsSubRef.current?.unsubscribe()
+    followsSubRef.current = null
+    if (!followList.length || !relays.length) return
+
+    const chunk = followList.slice(0, 100)
+    const sub = pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE } as never)
+      .subscribe({ next: (r) => {
+        if (r === 'EOSE') {
+          // Save cache after follows history is loaded
+          setOwnItems(own => {
+            setCommunityItems(com => { saveItemCache(own, com); return com })
+            return own
+          })
+          return
+        }
+        const item = makeItem(r as never)
+        if (item) setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
+      }})
+    followsSubRef.current = sub
+
+    return () => { sub.unsubscribe(); followsSubRef.current = null }
+  }, [followList.join(','), relays.join(',')])
 
   // Load poster profile for a given slot index
   const loadSlotProfile = useCallback((slotIndex: 0 | 1, pubkey: string) => {
@@ -279,35 +294,29 @@ export function NostrFeedModule({
     if (first.pubkey) loadSlotProfile(0, first.pubkey)
   }, [totalItems])
 
+  const lastErrorAdvance = useRef(0)
+
+  const doAdvance = useCallback(() => {
+    const next = pickNext()
+    if (!next) return
+    markSeen(next.id, seen.current)
+    const nextActive = active === 0 ? 1 : 0
+    setSlots(prev => {
+      const updated: [Slot | null, Slot | null] = [...prev] as [Slot | null, Slot | null]
+      updated[nextActive] = { item: next, kb: KB_CLASSES[Math.floor(Math.random() * KB_CLASSES.length)], key: keyCounter.current++ }
+      return updated
+    })
+    setActive(nextActive as 0 | 1)
+    onCurrentItem?.(next)
+    if (next.pubkey) loadSlotProfile(nextActive as 0 | 1, next.pubkey)
+  }, [active, pickNext, loadSlotProfile])
+
   // Cycle
   useEffect(() => {
     if (totalItems < 2) return
-
-    const interval = setInterval(() => {
-      shownCount.current++
-      if (shownCount.current >= REFETCH_AT && !fetching.current) {
-        shownCount.current = 0
-        fetchBatch(newestTimestamp.current > 0 ? newestTimestamp.current + 1 : undefined)
-      }
-
-      const next = pickNext()
-      if (!next) return
-
-      markSeen(next.id, seen.current)
-
-      const nextActive = active === 0 ? 1 : 0
-      setSlots(prev => {
-        const updated: [Slot | null, Slot | null] = [...prev] as [Slot | null, Slot | null]
-        updated[nextActive] = { item: next, kb: KB_CLASSES[Math.floor(Math.random() * KB_CLASSES.length)], key: keyCounter.current++ }
-        return updated
-      })
-      setActive(nextActive as 0 | 1)
-      onCurrentItem?.(next)
-      if (next.pubkey) loadSlotProfile(nextActive as 0 | 1, next.pubkey)
-    }, 25000)
-
+    const interval = setInterval(doAdvance, 25000)
     return () => clearInterval(interval)
-  }, [totalItems, active, fetchBatch, pickNext, loadSlotProfile])
+  }, [totalItems, doAdvance])
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -336,6 +345,14 @@ export function NostrFeedModule({
               alt=""
               className={`relative w-full h-full object-contain ${slot.kb}`}
               style={{ transformOrigin: 'center center' }}
+              onError={() => {
+                failedUrls.add(slot.item.imageUrl)
+                const now = Date.now()
+                if (now - lastErrorAdvance.current > 1500) {
+                  lastErrorAdvance.current = now
+                  doAdvance()
+                }
+              }}
             />
             {/* Poster avatar — top left */}
             {(profile?.picture || slot.item.author) && (
