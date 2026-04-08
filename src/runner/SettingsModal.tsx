@@ -6,6 +6,8 @@ const SETTINGS_KEY = 'tv-settings'
 export interface TVSettings {
   tvNpub: string
   hashtags: string[]
+  hashtagsEnabled: boolean
+  followsEnabled: boolean
   relays: string[]
 }
 
@@ -115,6 +117,21 @@ function TagList({
   )
 }
 
+function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      onClick={() => onChange(!enabled)}
+      className={`relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${enabled ? 'bg-purple-600' : 'bg-white/15'}`}
+      aria-checked={enabled}
+      role="switch"
+    >
+      <span
+        className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 ${enabled ? 'translate-x-5' : 'translate-x-0'}`}
+      />
+    </button>
+  )
+}
+
 // ── main modal ─────────────────────────────────────────
 
 export function SettingsModal({
@@ -135,6 +152,8 @@ export function SettingsModal({
 
   const [tvNpub, setTvNpub] = useState(defaults.tvNpub)
   const [hashtags, setHashtags] = useState<string[]>(defaults.hashtags)
+  const [hashtagsEnabled, setHashtagsEnabled] = useState(defaults.hashtagsEnabled)
+  const [followsEnabled, setFollowsEnabled] = useState(defaults.followsEnabled)
   const [relays, setRelays] = useState<string[]>(defaults.relays)
   const [hashInput, setHashInput] = useState('')
   const [relayInput, setRelayInput] = useState('')
@@ -149,6 +168,8 @@ export function SettingsModal({
     setSaved(false)
     setTvNpub(defaults.tvNpub)
     setHashtags(defaults.hashtags)
+    setHashtagsEnabled(defaults.hashtagsEnabled)
+    setFollowsEnabled(defaults.followsEnabled)
     setRelays(defaults.relays)
     const storedPin = getPin()
     setPhase(storedPin ? 'pin-check' : 'pin-set')
@@ -211,7 +232,7 @@ export function SettingsModal({
   }
 
   function handleSave() {
-    const s: TVSettings = { tvNpub, hashtags, relays }
+    const s: TVSettings = { tvNpub, hashtags, hashtagsEnabled, followsEnabled, relays }
     saveSettings(s)
     onSave(s)
     setSaved(true)
@@ -293,9 +314,13 @@ export function SettingsModal({
 
               {/* Hashtags */}
               <section>
-                <label className="block text-white/40 text-xs font-mono uppercase tracking-widest mb-3">
-                  Hashtags
-                </label>
+                <div className="flex items-center justify-between mb-3">
+                  <label className="text-white/40 text-xs font-mono uppercase tracking-widest">
+                    Hashtags
+                  </label>
+                  <Toggle enabled={hashtagsEnabled} onChange={setHashtagsEnabled} />
+                </div>
+                <div className={hashtagsEnabled ? '' : 'opacity-30 pointer-events-none'}>
                 <TagList
                   items={hashtags}
                   onRemove={i => setHashtags(prev => prev.filter((_, j) => j !== i))}
@@ -317,6 +342,20 @@ export function SettingsModal({
                     Add
                   </button>
                 </div>
+                </div>
+              </section>
+
+              {/* Follows */}
+              <section>
+                <div className="flex items-center justify-between">
+                  <label className="text-white/40 text-xs font-mono uppercase tracking-widest">
+                    Follows feed
+                  </label>
+                  <Toggle enabled={followsEnabled} onChange={setFollowsEnabled} />
+                </div>
+                <p className={`mt-1 text-xs font-mono transition-opacity ${followsEnabled ? 'text-white/25' : 'text-white/15'}`}>
+                  Show posts from accounts this TV follows (kind 3 list)
+                </p>
               </section>
 
               {/* Relays */}
