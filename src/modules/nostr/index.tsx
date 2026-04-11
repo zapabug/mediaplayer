@@ -170,8 +170,6 @@ export function NostrFeedModule({
   const [slots, setSlots] = useState<[Slot | null, Slot | null]>([null, null])
   const [active, setActive] = useState<0 | 1>(0)
   const [slotProfiles, setSlotProfiles] = useState<[ProfileEntry | null, ProfileEntry | null]>([null, null])
-  const ownIndex = useRef(0)
-  const communityIndex = useRef(0)
   const displayCount = useRef(0)
   const keyCounter = useRef(0)
   const seen = useRef<Set<string>>(loadSeen())
@@ -202,24 +200,18 @@ export function NostrFeedModule({
     const validOwn = ownItems.filter(i => !failedUrls.has(i.imageUrl))
     const validCom = communityItems.filter(i => !failedUrls.has(i.imageUrl))
     const useOwn = displayCount.current % 3 === 0 && validOwn.length > 0
-    if (useOwn) {
-      ownIndex.current = (ownIndex.current + 1) % validOwn.length
-      return validOwn[ownIndex.current]
-    }
-    if (validCom.length > 0) {
-      communityIndex.current = (communityIndex.current + 1) % validCom.length
-      return validCom[communityIndex.current]
-    }
-    if (validOwn.length > 0) {
-      ownIndex.current = (ownIndex.current + 1) % validOwn.length
-      return validOwn[ownIndex.current]
-    }
+    if (useOwn) return validOwn[Math.floor(Math.random() * validOwn.length)]
+    if (validCom.length > 0) return validCom[Math.floor(Math.random() * validCom.length)]
+    if (validOwn.length > 0) return validOwn[Math.floor(Math.random() * validOwn.length)]
     return null
   }, [ownItems, communityItems])
 
   const totalItems = ownItems.length + communityItems.length
 
   const followsSubRef = useRef<{ unsubscribe(): void } | null>(null)
+  const backfillSubsRef = useRef<{ unsubscribe(): void }[]>([])
+
+  const MAX_BACKFILL_PAGES = 4
 
   // Own posts + hashtag subs — restart only when identity or relay/hashtag config changes
   useEffect(() => {
@@ -233,7 +225,9 @@ export function NostrFeedModule({
     }
 
     subsRef.current.forEach(s => s.unsubscribe())
+    backfillSubsRef.current.forEach(s => s.unsubscribe())
     subsRef.current = []
+    backfillSubsRef.current = []
     setOwnItems([])
 
     if (ownPubkey) {
@@ -251,21 +245,50 @@ export function NostrFeedModule({
 
     if (hashtags.length) {
       const hashRelays = [...new Set([...HASHTAG_RELAYS, ...relays])].slice(0, 8)
-      subsRef.current.push(
-        pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE } as never)
+      let oldestTs = Math.floor(Date.now() / 1000)
+      let pagesLeft = MAX_BACKFILL_PAGES
+
+      const doBackfill = (until: number) => {
+        if (pagesLeft <= 0) return
+        pagesLeft--
+        let pageOldest = until
+        const bsub = pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE, until } as never)
           .subscribe({ next: async (r) => {
-            if (r === 'EOSE') return
+            if (r === 'EOSE') {
+              bsub.unsubscribe()
+              backfillSubsRef.current = backfillSubsRef.current.filter(s => s !== bsub)
+              if (pageOldest < until) doBackfill(pageOldest - 1)
+              return
+            }
+            const ev = r as { created_at: number }
+            if (ev.created_at < pageOldest) pageOldest = ev.created_at
             const item = makeItem(r as never)
             if (!item) return
             if (!await probeImage(item.imageUrl)) return
-            setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
+            setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-300))
+          }})
+        backfillSubsRef.current.push(bsub)
+      }
+
+      subsRef.current.push(
+        pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE } as never)
+          .subscribe({ next: async (r) => {
+            if (r === 'EOSE') { doBackfill(oldestTs - 1); return }
+            const ev = r as { created_at: number }
+            if (ev.created_at < oldestTs) oldestTs = ev.created_at
+            const item = makeItem(r as never)
+            if (!item) return
+            if (!await probeImage(item.imageUrl)) return
+            setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-300))
           }})
       )
     }
 
     return () => {
       subsRef.current.forEach(s => s.unsubscribe())
+      backfillSubsRef.current.forEach(s => s.unsubscribe())
       subsRef.current = []
+      backfillSubsRef.current = []
     }
   }, [tvNpub ?? '', relays.join(','), hashtags.join(',')])
 
@@ -276,24 +299,56 @@ export function NostrFeedModule({
     if (!followList.length || !relays.length) return
 
     const chunk = followList.slice(0, 100)
+    let oldestTs = Math.floor(Date.now() / 1000)
+    let pagesLeft = MAX_BACKFILL_PAGES
+
+    const doBackfill = (until: number) => {
+      if (pagesLeft <= 0) return
+      pagesLeft--
+      let pageOldest = until
+      const bsub = pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE, until } as never)
+        .subscribe({ next: async (r) => {
+          if (r === 'EOSE') {
+            bsub.unsubscribe()
+            backfillSubsRef.current = backfillSubsRef.current.filter(s => s !== bsub)
+            if (pageOldest < until) doBackfill(pageOldest - 1)
+            return
+          }
+          const ev = r as { created_at: number }
+          if (ev.created_at < pageOldest) pageOldest = ev.created_at
+          const item = makeItem(r as never)
+          if (!item) return
+          if (!await probeImage(item.imageUrl)) return
+          setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-300))
+        }})
+      backfillSubsRef.current.push(bsub)
+    }
+
     const sub = pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE } as never)
       .subscribe({ next: async (r) => {
         if (r === 'EOSE') {
-          // Save cache after follows history is loaded
           setOwnItems(own => {
             setCommunityItems(com => { saveItemCache(own, com); return com })
             return own
           })
+          doBackfill(oldestTs - 1)
           return
         }
+        const ev = r as { created_at: number }
+        if (ev.created_at < oldestTs) oldestTs = ev.created_at
         const item = makeItem(r as never)
         if (!item) return
         if (!await probeImage(item.imageUrl)) return
-        setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
+        setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-300))
       }})
     followsSubRef.current = sub
 
-    return () => { sub.unsubscribe(); followsSubRef.current = null }
+    return () => {
+      sub.unsubscribe()
+      followsSubRef.current = null
+      backfillSubsRef.current.forEach(s => s.unsubscribe())
+      backfillSubsRef.current = []
+    }
   }, [followList.join(','), relays.join(',')])
 
   // Load poster profile for a given slot index
