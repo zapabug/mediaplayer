@@ -76,20 +76,26 @@ const IMAGE_HOSTS = [
 ]
 
 const GIF_RE = /\.gif(\?.*)?$/i
+const VIDEO_RE = /\.(mp4|webm|mov|avi|mkv|ogv|m4v)(\?.*)?$/i
+
+function isMediaUrl(url: string): boolean {
+  return !GIF_RE.test(url) && !VIDEO_RE.test(url)
+}
 
 function extractImageUrl(content: string, tags?: string[][]): string | null {
   // NIP-94 / kind 1063: explicit url tag
   const urlTag = tags?.find(t => t[0] === 'url')
-  if (urlTag?.[1] && !GIF_RE.test(urlTag[1])) return urlTag[1]
+  if (urlTag?.[1] && isMediaUrl(urlTag[1])) return urlTag[1]
   // NIP-92 imeta tag
   const imetaTag = tags?.find(t => t[0] === 'imeta')
   const imetaUrl = imetaTag?.find(v => v.startsWith('url '))?.replace('url ', '')
-  if (imetaUrl && !GIF_RE.test(imetaUrl)) return imetaUrl
+  if (imetaUrl && isMediaUrl(imetaUrl)) return imetaUrl
   // Extension match in content
   const extMatch = content.match(/(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s]*)?)/i)
   if (extMatch) return extMatch[1]
-  // Known image hosts
+  // Known image hosts — skip any video/gif URLs
   for (const url of (content.match(/https?:\/\/[^\s]+/gi) ?? [])) {
+    if (!isMediaUrl(url)) continue
     try {
       const host = new URL(url).hostname
       if (IMAGE_HOSTS.some(h => host === h || host.endsWith('.' + h))) return url
@@ -129,6 +135,24 @@ interface Slot { item: MediaItem; kb: string; key: number }
 
 const pool = new RelayPool()
 const failedUrls = new Set<string>()
+
+const PROBE_TIMEOUT = 8000
+const MIN_DIM = 100
+
+function probeImage(url: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const img = new Image()
+    const timer = setTimeout(() => { img.src = ''; resolve(false) }, PROBE_TIMEOUT)
+    img.onload = () => {
+      clearTimeout(timer)
+      const ok = img.naturalWidth >= MIN_DIM && img.naturalHeight >= MIN_DIM
+      if (!ok) failedUrls.add(url)
+      resolve(ok)
+    }
+    img.onerror = () => { clearTimeout(timer); failedUrls.add(url); resolve(false) }
+    img.src = url
+  })
+}
 
 export function NostrFeedModule({
   config,
@@ -215,10 +239,12 @@ export function NostrFeedModule({
     if (ownPubkey) {
       subsRef.current.push(
         pool.subscription(relays, { kinds: [1, 20, 1063], authors: [ownPubkey], limit: BATCH_SIZE } as never)
-          .subscribe({ next: (r) => {
+          .subscribe({ next: async (r) => {
             if (r === 'EOSE') return
             const item = makeItem(r as never)
-            if (item) setOwnItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-100))
+            if (!item) return
+            if (!await probeImage(item.imageUrl)) return
+            setOwnItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-100))
           }})
       )
     }
@@ -227,10 +253,12 @@ export function NostrFeedModule({
       const hashRelays = [...new Set([...HASHTAG_RELAYS, ...relays])].slice(0, 8)
       subsRef.current.push(
         pool.subscription(hashRelays, { kinds: [1, 20, 1063], '#t': hashtags, limit: BATCH_SIZE } as never)
-          .subscribe({ next: (r) => {
+          .subscribe({ next: async (r) => {
             if (r === 'EOSE') return
             const item = makeItem(r as never)
-            if (item) setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
+            if (!item) return
+            if (!await probeImage(item.imageUrl)) return
+            setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
           }})
       )
     }
@@ -249,7 +277,7 @@ export function NostrFeedModule({
 
     const chunk = followList.slice(0, 100)
     const sub = pool.subscription(relays, { kinds: [1, 20, 1063], authors: chunk, limit: BATCH_SIZE } as never)
-      .subscribe({ next: (r) => {
+      .subscribe({ next: async (r) => {
         if (r === 'EOSE') {
           // Save cache after follows history is loaded
           setOwnItems(own => {
@@ -259,7 +287,9 @@ export function NostrFeedModule({
           return
         }
         const item = makeItem(r as never)
-        if (item) setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
+        if (!item) return
+        if (!await probeImage(item.imageUrl)) return
+        setCommunityItems(prev => prev.find(i => i.id === item.id) ? prev : [...prev, item].slice(-150))
       }})
     followsSubRef.current = sub
 

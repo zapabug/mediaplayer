@@ -18,7 +18,7 @@ Nostr-native TV display board for Bitcoin-accepting businesses (bars, coffee sho
 - [x] GitHub Pages deploy via Actions
 - [x] Kind 20 (NIP-68 picture-first) added to all fetch filters
 - [x] Nostr login — NIP-07, nsec paste, generate identity, NIP-46 QR (Amber/nsecBunker), bunker:// paste
-- [x] Image error handling — skip broken URLs immediately, never show black slot
+- [x] Image error handling — skip broken URLs immediately, never show black slot problem still displays ticker image does not display but its also not skipped
 - [x] GIF filter — excluded from all extraction paths
 
 ---
