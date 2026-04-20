@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import QRCode from 'react-qr-code'
 import { RelayPool } from 'applesauce-relay'
 import { nip19 } from 'nostr-tools'
 import type { ModuleConfig, MediaItem } from '../../types/module'
@@ -127,10 +126,6 @@ function fetchProfile(pubkey: string, relays: string[], cb: (p: ProfileEntry) =>
 }
 
 // ── QR helpers ───────────────────────────────────────
-function toNeventUri(id: string): string | null {
-  try { return `nostr:${nip19.neventEncode({ id })}` } catch { return null }
-}
-
 interface Slot { item: MediaItem; kb: string; key: number }
 
 const pool = new RelayPool()
@@ -409,7 +404,6 @@ export function NostrFeedModule({
         if (!slot) return null
         const isActive = i === active
         const profile = slotProfiles[i]
-        const neventUri = toNeventUri(slot.item.id)
         return (
           <div
             key={slot.key}
@@ -466,21 +460,6 @@ export function NostrFeedModule({
                     {profile.name}
                   </span>
                 )}
-              </div>
-            )}
-            {/* QR code — bottom right, zap/interact with post */}
-            {neventUri && (
-              <div
-                className="absolute bottom-24 right-6 z-10 p-2 rounded-lg"
-                style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)' }}
-              >
-                <QRCode
-                  value={neventUri}
-                  size={Math.round(window.innerWidth * 0.055)}
-                  bgColor="transparent"
-                  fgColor="#ffffff"
-                  level="M"
-                />
               </div>
             )}
           </div>

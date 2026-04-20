@@ -54,14 +54,15 @@ body {
 
 /* ── News ticker ────────────────────────────────────── */
 @keyframes ticker-scroll {
-  0%   { transform: translateX(100vw); }
-  100% { transform: translateX(-100%); }
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 
 .ticker-text {
   animation: ticker-scroll linear infinite;
   white-space: nowrap;
   will-change: transform;
+  display: inline-block;
 }
 
 /* ── Clock font ─────────────────────────────────────── */
