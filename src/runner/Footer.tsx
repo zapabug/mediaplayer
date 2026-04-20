@@ -55,11 +55,6 @@ export function Footer({ currentItem, timezone }: FooterProps) {
     timeZone: timezone,
   })
 
-  const secs = now.toLocaleTimeString('en-GB', {
-    second: '2-digit',
-    timeZone: timezone,
-  }).replace(':', '')
-
   const date = now.toLocaleDateString('en-GB', {
     weekday: 'long',
     day: 'numeric',
@@ -79,9 +74,6 @@ export function Footer({ currentItem, timezone }: FooterProps) {
           <div className="flex items-end gap-[0.4vw]">
             <span className="font-clock text-white leading-none" style={{ fontSize: '7.5vw' }}>
               {time}
-            </span>
-            <span className="font-clock text-white/40 leading-none pb-[0.6vw]" style={{ fontSize: '3vw' }}>
-              {secs}
             </span>
           </div>
           <span className="font-venue text-white/45 uppercase mt-[-0.3vw]"

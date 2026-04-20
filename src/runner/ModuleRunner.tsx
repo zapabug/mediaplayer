@@ -120,23 +120,18 @@ export function ModuleRunner() {
           )}
         </div>
         <div className="relative">
-          {profile?.picture ? (
-            <img
-              src={profile.picture}
-              alt={profile.name ?? config.venue.name}
-              className="rounded-full object-cover ring-2 ring-white/30"
-              style={{ width: '7vw', height: '7vw' }}
-            />
-          ) : (
-            <button
-              onClick={() => setLoginOpen(prev => !prev)}
-              className="rounded-full ring-2 ring-white/15 bg-white/5 hover:bg-white/10 hover:ring-white/30 transition-all duration-200 flex items-center justify-center"
-              style={{ width: '7vw', height: '7vw' }}
-              aria-label="Set operator npub"
-            >
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="rounded-full overflow-hidden ring-2 ring-white/30 hover:ring-white/60 focus:outline-none focus:ring-white/70 transition-all duration-200 flex items-center justify-center bg-white/5"
+            style={{ width: '7vw', height: '7vw' }}
+            aria-label="Open settings"
+          >
+            {profile?.picture ? (
+              <img src={profile.picture} alt={profile.name ?? config.venue.name} className="w-full h-full object-cover" />
+            ) : (
               <span className="text-white/30 font-mono" style={{ fontSize: '2vw' }}>+</span>
-            </button>
-          )}
+            )}
+          </button>
           <LoginPopover
             isOpen={loginOpen}
             currentNpub={overrides.tvNpub ?? ''}
@@ -145,6 +140,14 @@ export function ModuleRunner() {
           />
         </div>
       </div>
+
+      {/* Hidden settings trigger — bottom-left, focusable by TV remote */}
+      <button
+        className="absolute bottom-0 left-0 z-40 w-16 h-16 opacity-0 focus:opacity-100 focus:ring-2 focus:ring-white/40 rounded-tr-xl transition-opacity duration-200"
+        onClick={() => setSettingsOpen(true)}
+        aria-label="Open settings"
+        tabIndex={0}
+      />
 
       {/* S-key hint — fades after 8s */}
       <SHint />
@@ -159,7 +162,9 @@ export function ModuleRunner() {
         onClose={() => setSettingsOpen(false)}
         defaults={settingsDefaults}
         onSave={handleSettingsSave}
+        onChangeIdentity={() => { setSettingsOpen(false); setLoginOpen(true) }}
       />
+
 
     </div>
   )
@@ -285,8 +290,8 @@ function LoginPopover({
       ) : (
         <div className="flex flex-col gap-2 border border-blue-500/30 rounded-lg p-3">
           <p className="text-blue-200/70 text-xs font-mono">Scan with Amber or nsecBunker</p>
-          <div className="flex justify-center p-2 bg-white rounded-lg">
-            <QRCode value={connectUri} size={180} level="M" />
+          <div className="flex justify-center p-4 bg-black/60 rounded-lg border border-white/10">
+            <QRCode value={connectUri} size={180} level="M" bgColor="transparent" fgColor="#ffffff" />
           </div>
           <button onClick={() => { abortRef.current?.abort(); setConnectUri(null); setLoading(false) }}
             className="text-white/30 hover:text-white/60 text-xs font-mono text-center transition-colors">
@@ -340,8 +345,8 @@ function LoginPopover({
             </button>
           </div>
           {showNsecQR && generatedNsec && (
-            <div className="flex justify-center p-2 bg-white rounded-lg">
-              <QRCode value={generatedNsec} size={160} level="M" />
+            <div className="flex justify-center p-4 bg-black/60 rounded-lg border border-white/10">
+              <QRCode value={generatedNsec} size={160} level="M" bgColor="transparent" fgColor="#ffffff" />
             </div>
           )}
         </div>

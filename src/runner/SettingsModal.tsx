@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, KeyboardEvent } from 'react'
+import { useState, useEffect, useRef, KeyboardEvent, useCallback } from 'react'
 
 const PIN_KEY = 'tv-pin'
 const SETTINGS_KEY = 'tv-settings'
@@ -30,6 +30,8 @@ function setPin(pin: string) {
 
 // ── sub-components ─────────────────────────────────────
 
+const PIN_KEYS = ['1','2','3','4','5','6','7','8','9','','0','⌫']
+
 function PinPad({
   title,
   onComplete,
@@ -39,6 +41,7 @@ function PinPad({
 }) {
   const [digits, setDigits] = useState<string[]>([])
   const [shake, setShake] = useState(false)
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   function press(d: string) {
     if (digits.length >= 4) return
@@ -51,13 +54,27 @@ function PinPad({
     setDigits(prev => prev.slice(0, -1))
   }
 
-  // expose shake trigger for wrong PIN
   useEffect(() => { if (shake) setTimeout(() => setShake(false), 600) }, [shake])
+
+  // Focus the '1' button (index 0) when this pad mounts
+  useEffect(() => { btnRefs.current[0]?.focus() }, [])
+
+  const handleArrow = useCallback((i: number, key: string) => {
+    let next = i
+    if (key === 'ArrowRight') next = i + 1
+    else if (key === 'ArrowLeft') next = i - 1
+    else if (key === 'ArrowDown') next = i + 3
+    else if (key === 'ArrowUp') next = i - 3
+    // skip empty cell (index 9)
+    if (next === 9) next = key === 'ArrowRight' ? 10 : key === 'ArrowLeft' ? 8 : next
+    if (next >= 0 && next < PIN_KEYS.length && PIN_KEYS[next] !== '') {
+      btnRefs.current[next]?.focus()
+    }
+  }, [])
 
   return (
     <div className="flex flex-col items-center gap-8">
       <p className="font-venue text-white/60 uppercase tracking-widest text-sm">{title}</p>
-      {/* dot display */}
       <div className={`flex gap-4 ${shake ? 'animate-[shake_0.4s_ease]' : ''}`}>
         {[0, 1, 2, 3].map(i => (
           <div
@@ -68,15 +85,21 @@ function PinPad({
           />
         ))}
       </div>
-      {/* numpad */}
       <div className="grid grid-cols-3 gap-3">
-        {['1','2','3','4','5','6','7','8','9','','0','⌫'].map((k, i) => (
+        {PIN_KEYS.map((k, i) => (
           <button
             key={i}
+            ref={el => { btnRefs.current[i] = el }}
             onClick={() => k === '⌫' ? del() : k !== '' ? press(k) : undefined}
             disabled={k === ''}
+            onKeyDown={e => {
+              if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+                e.preventDefault()
+                handleArrow(i, e.key)
+              }
+            }}
             className={`w-16 h-16 rounded-xl text-2xl font-mono transition-all duration-100
-              ${k === '' ? 'invisible' : 'bg-white/10 hover:bg-white/20 active:scale-95 text-white'}`}
+              ${k === '' ? 'invisible' : 'bg-white/10 hover:bg-white/20 active:scale-95 text-white focus:outline-none focus:ring-2 focus:ring-white/60'}`}
           >
             {k}
           </button>
@@ -121,7 +144,7 @@ function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean
   return (
     <button
       onClick={() => onChange(!enabled)}
-      className={`relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${enabled ? 'bg-purple-600' : 'bg-white/15'}`}
+      className={`relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-purple-400/70 focus:ring-offset-1 focus:ring-offset-black ${enabled ? 'bg-purple-600' : 'bg-white/15'}`}
       aria-checked={enabled}
       role="switch"
     >
@@ -139,11 +162,13 @@ export function SettingsModal({
   onClose,
   defaults,
   onSave,
+  onChangeIdentity,
 }: {
   isOpen: boolean
   onClose: () => void
   defaults: TVSettings
   onSave: (s: TVSettings) => void
+  onChangeIdentity?: () => void
 }) {
   type Phase = 'pin-check' | 'pin-set' | 'pin-confirm' | 'settings'
   const [phase, setPhase] = useState<Phase>('pin-check')
@@ -159,8 +184,14 @@ export function SettingsModal({
   const [relayInput, setRelayInput] = useState('')
   const [saved, setSaved] = useState(false)
 
+  const npubRef = useRef<HTMLInputElement>(null)
   const hashRef = useRef<HTMLInputElement>(null)
   const relayRef = useRef<HTMLInputElement>(null)
+
+  // Auto-focus first field when settings phase opens
+  useEffect(() => {
+    if (phase === 'settings') setTimeout(() => npubRef.current?.focus(), 50)
+  }, [phase])
 
   // Reset phase when opened
   useEffect(() => {
@@ -298,10 +329,21 @@ export function SettingsModal({
 
               {/* TV npub */}
               <section>
-                <label className="block text-white/40 text-xs font-mono uppercase tracking-widest mb-2">
-                  TV npub
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-white/40 text-xs font-mono uppercase tracking-widest">
+                    TV npub
+                  </label>
+                  {onChangeIdentity && (
+                    <button
+                      onClick={onChangeIdentity}
+                      className="px-3 py-1 rounded-lg bg-purple-700/50 hover:bg-purple-700/80 focus:outline-none focus:ring-2 focus:ring-purple-400/70 text-white/80 text-xs font-mono transition-colors"
+                    >
+                      Change Identity
+                    </button>
+                  )}
+                </div>
                 <input
+                  ref={npubRef}
                   value={tvNpub}
                   onChange={e => setTvNpub(e.target.value)}
                   className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-purple-500/60 transition-colors"
