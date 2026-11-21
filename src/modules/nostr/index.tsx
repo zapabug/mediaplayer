@@ -131,6 +131,7 @@ interface Slot { item: MediaItem; kb: string; key: number }
 const pool = new RelayPool()
 const failedUrls = new Set<string>()
 
+const SLIDE_MS = 21000
 const PROBE_TIMEOUT = 8000
 const MIN_DIM = 100
 
@@ -168,13 +169,14 @@ export function NostrFeedModule({
   const displayCount = useRef(0)
   const keyCounter = useRef(0)
   const seen = useRef<Set<string>>(loadSeen())
+  const shown = useRef<Set<string>>(new Set())
+  const lastAuthor = useRef<string | null>(null)
   const subsRef = useRef<{ unsubscribe(): void }[]>([])
 
   const relays = (config.relays ?? []) as string[]
   const hashtags = (config.hashtags as string[]) ?? []
 
   function makeItem(event: { id: string; content: string; tags?: string[][]; pubkey: string; created_at: number }): MediaItem | null {
-    if (seen.current.has(event.id)) return null
     const imageUrl = extractImageUrl(event.content, event.tags)
     if (!imageUrl) return null
     const contentText = event.content.replace(/https?:\/\/\S+/g, '').trim()
@@ -192,13 +194,16 @@ export function NostrFeedModule({
 
   const pickNext = useCallback((): MediaItem | null => {
     displayCount.current++
-    const validOwn = ownItems.filter(i => !failedUrls.has(i.imageUrl))
-    const validCom = communityItems.filter(i => !failedUrls.has(i.imageUrl))
-    const useOwn = displayCount.current % 3 === 0 && validOwn.length > 0
-    if (useOwn) return validOwn[Math.floor(Math.random() * validOwn.length)]
-    if (validCom.length > 0) return validCom[Math.floor(Math.random() * validCom.length)]
-    if (validOwn.length > 0) return validOwn[Math.floor(Math.random() * validOwn.length)]
-    return null
+    const valid = [...ownItems, ...communityItems].filter(i => !failedUrls.has(i.imageUrl))
+    if (valid.length === 0) return null
+    let fresh = valid.filter(i => !shown.current.has(i.id))
+    if (fresh.length === 0) { shown.current.clear(); fresh = valid }
+    const otherAuthor = fresh.filter(i => i.pubkey !== lastAuthor.current)
+    const pool = otherAuthor.length > 0 ? otherAuthor : fresh
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    shown.current.add(pick.id)
+    lastAuthor.current = pick.pubkey ?? null
+    return pick
   }, [ownItems, communityItems])
 
   const totalItems = ownItems.length + communityItems.length
@@ -293,7 +298,7 @@ export function NostrFeedModule({
     followsSubRef.current = null
     if (!followList.length || !relays.length) return
 
-    const chunk = followList.slice(0, 100)
+    const chunk = [...followList].sort(() => Math.random() - 0.5).slice(0, 100)
     let oldestTs = Math.floor(Date.now() / 1000)
     let pagesLeft = MAX_BACKFILL_PAGES
 
@@ -365,7 +370,7 @@ export function NostrFeedModule({
   // Seed first slot
   useEffect(() => {
     if (totalItems === 0 || slots[0] !== null) return
-    const first = ownItems[0] ?? communityItems[0]
+    const first = pickNext()
     if (!first) return
     setSlots([{ item: first, kb: KB_CLASSES[0], key: keyCounter.current++ }, null])
     markSeen(first.id, seen.current)
@@ -393,7 +398,7 @@ export function NostrFeedModule({
   // Cycle
   useEffect(() => {
     if (totalItems < 2) return
-    const interval = setInterval(doAdvance, 25000)
+    const interval = setInterval(doAdvance, SLIDE_MS)
     return () => clearInterval(interval)
   }, [totalItems, doAdvance])
 

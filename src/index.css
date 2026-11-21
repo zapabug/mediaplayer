@@ -30,10 +30,10 @@ body {
   to   { transform: scale(1.0) translate(-1%, 1%); }
 }
 
-.kb-0 { animation: kb-0 12s ease-in-out forwards; }
-.kb-1 { animation: kb-1 12s ease-in-out forwards; }
-.kb-2 { animation: kb-2 12s ease-in-out forwards; }
-.kb-3 { animation: kb-3 12s ease-in-out forwards; }
+.kb-0 { animation: kb-0 21s ease-in-out forwards; }
+.kb-1 { animation: kb-1 21s ease-in-out forwards; }
+.kb-2 { animation: kb-2 21s ease-in-out forwards; }
+.kb-3 { animation: kb-3 21s ease-in-out forwards; }
 
 /* ── Crossfade slots ────────────────────────────────── */
 .slot-enter {
@@ -75,3 +75,6 @@ body {
   font-family: 'Cormorant Garamond', serif;
   letter-spacing: 0.12em;
 }
+
+/* screensaver: no mouse pointer */
+* { cursor: none !important; }
