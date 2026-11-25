@@ -48,7 +48,7 @@ const BATCH_SIZE = 50
 // Relays specifically good for hashtag queries
 const HASHTAG_RELAYS = [
   'wss://relay.primal.net',
-  'wss://nos.lol',
+  'wss://relay.snort.social',
   'wss://nostr.wine',
   'wss://relay.olas.app',
 ]

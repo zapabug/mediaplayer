@@ -10,9 +10,8 @@
       "config": {
         "relays": [
           "wss://relay.primal.net",
-          "wss://nos.lol",
-          "wss://nostr.wine",
           "wss://relay.snort.social",
+          "wss://nostr.wine",
           "wss://purplepag.es"
         ],
         "hashtags": [],

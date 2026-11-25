@@ -175,7 +175,7 @@ declare global {
   interface Window { nostr?: { getPublicKey(): Promise<string> } }
 }
 
-const NIP46_RELAYS = ['wss://relay.nsec.app', 'wss://relay.primal.net', 'wss://nos.lol']
+const NIP46_RELAYS = ['wss://relay.nsec.app', 'wss://relay.primal.net', 'wss://relay.snort.social']
 
 function LoginPopover({
   isOpen,
